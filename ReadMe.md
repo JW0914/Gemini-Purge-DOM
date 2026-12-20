@@ -1,3 +1,5 @@
+![Gemini Purge-DOM Banner](Screenshots/Gemini-Purge-DOM_Banner.png)
+
 ### Information Directory ###
 ---
 Standalone Manifest V3 Microsoft Edge extension, companion PowerShell launcher, chat recovery exporter, and AI continuity templates built specifically for **long, heavy AI coding sessions** on [Google Gemini][1] _(1,000–5,000+ line scripts, repeated code uploads/outputs, and multi-MB screenshots that otherwise accumulate tens of thousands of **DOM** [**D**ocument **O**bject **M**odel] nodes, stall the browser, and trigger frequent chat compactions)_.
@@ -8,9 +10,9 @@ Standalone Manifest V3 Microsoft Edge extension, companion PowerShell launcher, 
 ---
 
 ###### [Extension](Extension) ######
-- Standalone Manifest V3 Microsoft Edge extension (`v2.3.1`: `manifest.json`, `Purge-DOM.js`, and `icons/`)
+- Standalone Manifest V3 Microsoft Edge extension (`v2.3.2`: `manifest.json`, `Purge-DOM.js`, and `icons/`)
   - Injects into `https://gemini.google.com/*` in `"world": "MAIN"` (`run_at: "document_idle"`, `all_frames: false`) — no userscript manager required
-  - Applies CSS containment (`contain: content`, `content-visibility: auto`) and disables animations/transitions
+  - Applies CSS containment (`contain: content`, `content-visibility: auto`) and scopes animation/transition suppression (`0.001ms`) strictly to chat-turn elements
   - Auto-purges older conversation turns once total DOM nodes reach `10,000` while preserving the most recent replies and paired user prompts
   - Renders a subtle, TrustedTypes-safe bottom-right HUD pill showing live DOM node count, **`GC: ON`** / **`GC: OFF`** status, and **Purge** / **Pause** / **Export** controls <br><br>
 
@@ -26,6 +28,23 @@ Standalone Manifest V3 Microsoft Edge extension, companion PowerShell launcher, 
   - Enforceable AI specification template _(written for the AI to parse, not for end users to read manually)_ that prevents lost rules, regressions, and broken patches across chat compactions
 - [`patch-scripts_template.py`](Templates/patch-scripts_template.py)
   - Atomic Python patch script template with `count == 1` pre-flight validation, anti-compaction Overview guard, and optional `--no-gpg-sign` local Git snapshots
+
+---
+
+## Screenshots ##
+_Click any preview to view the full `1280 × 800` screenshot._
+
+**Active HUD — Healthy (`GC: ON`)**
+[![Active HUD showing 1,480 / 10k DOM nodes and GC: ON](Screenshots/Gemini-Purge-DOM_Strip-1.png)](Screenshots/Gemini-Purge-DOM_Screenshot-1.png)
+
+**Approaching 10k Auto-Purge Threshold**
+[![Amber HUD indicator at 9,963 / 10k DOM nodes](Screenshots/Gemini-Purge-DOM_Strip-3.png)](Screenshots/Gemini-Purge-DOM_Screenshot-3.png)
+
+**Resting HUD (Low-Opacity Mode)**
+[![Subtle low-opacity resting HUD pill](Screenshots/Gemini-Purge-DOM_Strip-4.png)](Screenshots/Gemini-Purge-DOM_Screenshot-4.png)
+
+**One-Click Chat Export Prompt**
+[![Export modal prompting for optional cutoff string](Screenshots/Gemini-Purge-DOM_Strip-2.png)](Screenshots/Gemini-Purge-DOM_Screenshot-2.png)
 
 ---
 
