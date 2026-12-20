@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gemini Purge-DOM",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Keeps long Google Gemini chats fast by pruning old DOM nodes, showing V8 GC status, and offering one-click chat export.",
   "icons": {
     "16": "icons/icon16.png",

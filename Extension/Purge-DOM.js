@@ -1,5 +1,5 @@
 //=============================================================================
-//   Gemini Purge-DOM | Purge-DOM.js (v2.3.1)
+//   Gemini Purge-DOM | Purge-DOM.js (v2.3.2)
 //   Scope    - Standalone MV3 Edge content script for https://gemini.google.com/*
 //   Usage    - Loaded via Extension\manifest.json in world: "MAIN" (document_idle)
 //   Requires - Microsoft Edge MV3 (pair with Launch-GeminiEdge.ps1 for GC: ON)
@@ -53,7 +53,14 @@
         content-visibility: auto !important;
         contain-intrinsic-size: 1px 500px !important;
       }
-      ${CONFIG.disableAnimations ? '* { animation: none !important; transition: none !important; }' : ''}
+      ${CONFIG.disableAnimations ? `
+      user-query, user-query *,
+      model-response, model-response *,
+      .conversation-container, .conversation-container * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }` : ''}
       #${CONFIG.hudId} {
         position: fixed;
         right: 16px;
