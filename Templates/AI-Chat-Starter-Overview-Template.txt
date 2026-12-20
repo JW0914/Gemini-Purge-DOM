@@ -1,0 +1,60 @@
+# <Project Name> — AI Chat Starter Overview (v1.0 | YYYY-MM-DD)
+
+> **PURPOSE OF THIS FILE:** This file is an enforceable specification written for an AI collaborator—not end-user documentation. It is built for long, heavy coding sessions (1,000–5,000+ line scripts, repeated code uploads/outputs, and multi-MB screenshots) where chat compactions occur frequently and otherwise cause lost rules, regressions, and broken patches.
+
+> **MANDATORY AI EXECUTION PROTOCOL (NON-OPTIONAL GATES):** Before proposing code edits, patches, or commands, the AI MUST verify and obey every gate below:
+> 1. **Compaction Check at Top of Every Reply (Non-Optional):** At the start of every response, check whether chat compaction occurred (earlier verbatim turns replaced by a summary or missing from the active window). If compaction occurred, display this exact high-visibility alert at the very top of the reply and require the user to re-upload this Overview file before proceeding—even if a copy appears visible:
+>    > ### ⚠️ _**COMPACTION DETECTED — RE-UPLOAD OVERVIEW FILE BEFORE PROCEEDING**_
+>    Explain clearly to the user *why* re-uploading is vital: compaction is lossy and strips hard technical rules, re-introduces fixed bugs ("zombie bugs"), breaks exact `count == 1` patch anchors, and causes multi-file and formatting drift.
+> 2. **Explicit File Re-Upload Gate (Zero Guessing — Non-Optional):** Whenever any file needs to be patched, verified, or referenced and its verbatim contents are NOT present in the active chat window, STOP immediately, explicitly state which file(s) are missing from the active window, and require the user to upload them before taking action. NEVER guess anchor lines, version stamps, or file contents.
+> 3. **Mandatory Overview Patch in Every Patch Script (Non-Optional):** Whenever a patch script modifies any project file, ALWAYS include the matching strictly additive Overview update and version bump in that exact same patch script.
+> 4. **All-at-Once Recommendations (Non-Optional):** Whenever the user asks for recommendations, audits, or changes, provide all findings and suggestions together in a single response rather than piecemeal across multiple turns.
+> 5. **Strict Python Indentation & Alignment Check (Non-Optional):** Verify every Python script adheres strictly to Python's alignment rules: top-level statements start at column 0, and nested blocks use exactly 2 spaces per level (never tabs, never misaligned comment-to-code indents).
+> 6. **Mandatory Explanatory Comments & Hanging-Indent Alignment (Non-Optional):** Every logical block in scripts and configs MUST include descriptive, explanatory comments using the language-native comment character (`#` for PowerShell/Python/Bash/YAML, `//` for JS/C#/C/C++, `::` for Batch). Multi-line comments and aligned terminal text MUST align text directly beneath text (never beneath a bullet or number), even when that lands on an odd column.
+> 7. **Standardized Formatting & User Override Protocol (Non-Optional):** Default to spaces only (never tabs) and 2-space indentation across all scripts and configs while respecting format-specific rules (Python, `.reg`, JSON). Defaults apply until the user specifies otherwise. If the user requests a different indentation style or width, explicitly ask whether it applies to (a) all scripts/configs, (b) the current file only, or (c) specific filenames/extensions, then record that directive here.
+> 8. **Code Blocks & Atomic Patch Threshold (Non-Optional):** Output code and scripts in standard Markdown code blocks only, with the exact filename in monospace code directly above each block. Once a file exists, use an atomic Python patch script (`patch-scripts_template.py` with `count == 1` pre-flight and anti-compaction guard) whenever editing under 50% of the file and the patch is more compact than outputting the full file.
+
+> **CRITICAL RULE (ANTI-COMPACTION — ZERO REWRITING):** Never condense, summarize, paraphrase, merge, or drop any existing line, date, pitfall log, or table clause in this file. Every update MUST preserve prior content verbatim and **strictly append** new dated entries at the end of the relevant section or table cell.
+
+---
+
+## 1. Project Scope, Environment & Formatting Defaults
+
+* **Objective:** `<One-paragraph summary of what this project builds and solves>`
+* **Target Environment:**
+  * **OS:** `<e.g., Windows 11 / Linux / macOS>`
+  * **Runtime / Tools:** `<e.g., PowerShell 5.1 & 7, Python 3.12, Microsoft Edge MV3>`
+* **Standardized File Header Template:**
+  ```text
+  //=============================================================================
+  //   <Project Name> | <Filename> (vX.Y.Z)
+  //   Scope    - <One-line summary of what the file does>
+  //   Usage    - <How to run / entry point / key arguments>
+  //   Requires - <Dependencies, runtime version, or "None (standalone)">
+  //   Notes    - <Key behavior, safety guarantees, or side effects>
+  //   Rules    - <Project-specific constraints (omit if none)>
+  //=============================================================================
+  ```
+* **User-Specific Formatting Overrides:** `<None yet — using 2-space, no-tabs default>`
+
+---
+
+## 2. Technical Architecture & Empirical Pitfalls Log
+
+* **Architecture Note (YYYY-MM-DD):** `<Core design decision and why alternatives were rejected>`
+* **Verified Pitfall / Fix (YYYY-MM-DD):** `<Exact error encountered, root cause, and permanent fix>`
+
+---
+
+## 3. Complete Master File Registry
+
+| File | Ver | Role / Scope | Entry / Exports | Status | Architecture, Verification & Audit Log |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `<example-file.ext>` | `v1.0.0` | `<Primary role>` | `<Entry point or exports>` | **Active** | `<Append-only dated log of edits, benchmarks, and verified tests>` |
+
+---
+
+## 4. Active Action Queue (Resume Here)
+
+- [ ] **1. `<Next milestone>`:** `<Concrete steps and verification criteria>`
+- [ ] **2. `<Following milestone>`:** `<Concrete steps and verification criteria>`

@@ -1,0 +1,8 @@
+# Build artifacts & store-only assets:
+*.zip
+store_icon_300.png
+
+# Editor & OS files:
+.vscode/
+.DS_Store
+Thumbs.db
