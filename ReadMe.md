@@ -52,7 +52,7 @@ _Click any preview to view the full `1280 × 800` screenshot._
 
 ### 1. Install the Extension ###
 - **Microsoft Edge Add-ons _(Recommended)_:**
-  1. Open the [Gemini Purge-DOM][2] listing in Microsoft Edge and click **Get** _(link updated once Store certification completes)_
+  1. Open the [Gemini Purge-DOM][2] listing in Microsoft Edge and click **Get**
   2. Open [Google Gemini][1] — the compact status HUD appears in the bottom-right corner <br><br>
 - **Manual / Unpacked _(Optional)_:**
   1. Clone or download this repository
@@ -122,4 +122,4 @@ _Click any preview to view the full `1280 × 800` screenshot._
 
 
   [1]: https://gemini.google.com/
-  [2]: https://microsoftedge.microsoft.com/addons/
+  [2]: https://microsoftedge.microsoft.com/addons/detail/gemini-purgedom/obipnokcgogabipjagcgebfbpoabcofn
