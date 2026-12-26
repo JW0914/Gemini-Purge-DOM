@@ -1,59 +1,96 @@
 #===========================================================
-#       Generic Atomic Patch Script Template (v1.0.0)      #
+#      Generic Atomic Patch Script Template (v2.0.0)       #
 #===========================================================
 
 
-# Imports and Path Configuration:
+# Imports:
 #-----------------------------------------------------------
 
-# Import Path for cross-platform file I/O and subprocess for Git CLI calls:
-from pathlib import Path
+# Load standard library modules for atomic I/O, ANSI TTY detection, and Git CLI:
+import os
 import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
-# Resolve the project root two levels up from Scripts\patch-scripts.py:
-BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Point to the target source folder and the Overview starter file:
+# Path & Behavior Configuration:
+#-----------------------------------------------------------
+
+# Auto-detect project root whether executed from root or Scripts\:
+SCRIPT_DIR = Path(__file__).resolve().parent
+BASE_DIR = SCRIPT_DIR if (SCRIPT_DIR / "Overview").is_dir() else SCRIPT_DIR.parent
+
+# Point to target source and Overview directories:
 SRC_DIR = BASE_DIR / "Scripts"
 OVERVIEW_DIR = BASE_DIR / "Overview"
 OVERVIEW_FILE = OVERVIEW_DIR / "AI-Chat-Starter-Overview.txt"
 
+# Toggle local --no-gpg-sign Git commit after all files are patched:
+ENABLE_GIT_SNAPSHOT = True
+COMMIT_MSG = "Describe patched files and bump Overview to vX.Y"
 
-# Version Bump and Commit Configuration:
+
+# Material Dark ANSI Palette:
 #-----------------------------------------------------------
 
-# Set the current and new version stamps for the Overview header:
-OLD_VERSION = "(v1.0 | YYYY-MM-DD)"
-NEW_VERSION = "(v1.1 | YYYY-MM-DD)"
+# Enable 24-bit ANSI TrueColor only when writing to an interactive TTY:
+USE_COLOR = sys.stdout.isatty() and ("NO_COLOR" not in os.environ)
+if USE_COLOR and os.name == "nt":
+  os.system("")
 
-# Set the local Git commit message recorded in your repository history:
-COMMIT_MSG = "Describe patched files and bump Overview to v1.1"
+def c(code: str, text: str) -> str:
+
+  # Wrap text in an ANSI TrueColor sequence when color output is active:
+  if not USE_COLOR:
+    return text
+  return f"\x1b[{code}m{text}\x1b[0m"
+
+# Locked Material Dark RGB foreground codes with 3-tier Rose-Red skip hierarchy:
+C_OK = "38;2;45;212;191"
+C_DONE = "38;2;196;181;253"
+C_PATCHED = "38;2;74;222;128"
+C_SKIP_TAG = "38;2;225;29;72"
+C_SKIPPED = "38;2;251;113;133"
+C_SKIP_FILE = "38;2;254;205;211"
+C_GOLD = "38;2;243;213;141"
+C_SKY = "38;2;125;211;252"
+C_CORAL = "38;2;251;113;133"
+C_TEXT = "38;2;169;183;208"
+C_MUTED = "38;2;148;163;184"
+C_DIV_EQ = "38;2;71;85;105"
+C_DIV_DASH = "38;2;100;116;139"
+
+RULE_EQ = c(C_DIV_EQ, "=" * 80)
+RULE_DASH = c(C_DIV_DASH, "-" * 80)
 
 
 # Patch Definitions (Target Files & Exact Replacements):
 #-----------------------------------------------------------
 
-# Store all edits as 3-tuples of (file_path, old_str, new_str) in PATCHES:
+# Define per-file patch lists as 3-tuples of (label, old_str, new_str):
 # Rules: old_str must match verbatim (count == 1), zero regex, LF newlines:
-# Order: put source/script edits first, and strictly additive Overview updates last:
-PATCHES = [
-
-  # Slot 1 - Target script or config edit (replace old_str with new_str):
+EXAMPLE_SCRIPT_PATCHES: list[tuple[str, str, str]] = [
   # (
-  #   SRC_DIR / "example-script.ps1",
-  #   "exact original line or multi-line block\n"
-  #   "with exact indentation and newlines",
-  #   "exact replacement line or multi-line block\n"
-  #   "with updated logic",
+  #   "example-script.ps1: describe exact change",
+  #   r'''exact original line or multi-line block''',
+  #   r'''exact replacement line or multi-line block''',
   # ),
+]
 
-  # Slot 2 - Strictly additive Overview update (never shrink chars or lines):
+OVERVIEW_PATCHES: list[tuple[str, str, str]] = [
   # (
-  #   OVERVIEW_FILE,
-  #   "exact anchor text at end of target section or table row",
-  #   "exact anchor text at end of target section or table row\n"
-  #   "  * **New Dated Entry (YYYY-MM-DD):** Description of change and verification.",
+  #   "Overview: Header version bump (v1.0 -> v1.1)",
+  #   r'''(v1.0 | YYYY-MM-DD)''',
+  #   r'''(v1.1 | YYYY-MM-DD)''',
   # ),
+]
+
+# Register target files in execution order (source/script edits first, Overview last):
+# Each entry: (target_path, patches_list, enforce_no_shrink, skip_marker):
+TARGETS: list[tuple[Path, list[tuple[str, str, str]], bool, str | None]] = [
+  # (SRC_DIR / "example-script.ps1", EXAMPLE_SCRIPT_PATCHES, False, None),
+  # (OVERVIEW_FILE, OVERVIEW_PATCHES, True, "(v1.1 | YYYY-MM-DD)"),
 ]
 
 
@@ -61,14 +98,18 @@ PATCHES = [
 #-----------------------------------------------------------
 
 # Stage only modified files and commit locally without GPG signing:
-def git_snapshot(modified_paths, commit_msg):
+def git_snapshot(modified_paths: list[Path], commit_msg: str) -> bool:
+
+  # Skip cleanly when disabled or no files were modified:
+  if not ENABLE_GIT_SNAPSHOT or not modified_paths:
+    return False
 
   # Walk up from BASE_DIR to locate the enclosing Git repository root:
   repo_root = next((p for p in [BASE_DIR, *BASE_DIR.parents] if (p / ".git").exists()), None)
 
   # Skip Git snapshot cleanly if no enclosing .git repository was found:
   if repo_root is None:
-    print("SKIPPED GIT SNAPSHOT (no .git directory found in parent tree).")
+    print(f"{c(C_MUTED, '[GIT] Skipped snapshot (no .git directory found in parent tree).')}\n")
     return False
 
   # Convert absolute Paths to paths relative to repo_root for git add:
@@ -93,97 +134,152 @@ def git_snapshot(modified_paths, commit_msg):
     ],
     check=False,
   )
+  print("")
   return True
 
 
-# Atomic Pre-Flight and Patch Application:
+# Atomic Patch Execution & Summary Formatting:
 #-----------------------------------------------------------
 
-# Validate every patch in memory before writing any file to disk:
-def apply_patches():
+# Apply verified patches to a single target file and return a structured result dict:
+def apply_patches(
+  target_path: Path,
+  patches: list[tuple[str, str, str]],
+  enforce_no_shrink: bool = False,
+  skip_marker: str | None = None,
+  is_first: bool = False,
+) -> dict:
 
-  # Exit cleanly if the template is run with an empty PATCHES list:
-  if not PATCHES:
-    print("NO PATCHES DEFINED. Populate PATCHES before running.")
-    return
+  # Ensure the target file exists before reading:
+  if not target_path.is_file():
+    print(f"{c(C_CORAL, '[ERROR]')} Target file not found: {target_path}")
+    sys.exit(1)
 
-  # Hold in-memory patched file contents and original stats keyed by Path:
-  file_texts = {}
-  orig_stats = {}
+  # Read raw bytes to preserve exact line endings (CRLF vs LF):
+  raw_bytes = target_path.read_bytes()
+  newline_style = "\r\n" if b"\r\n" in raw_bytes else "\n"
+  original_text = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n")
 
-  # Phase 1 - Load files once and apply all replacements strictly in memory:
-  for file_path, old_str, new_str in PATCHES:
+  # Print opening divider before the first file block:
+  if is_first:
+    print(f"\n{RULE_EQ}\n")
 
-    # Read UTF-8 text on first encounter and normalize CRLF to LF:
-    if file_path not in file_texts:
-      raw_text = file_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-      file_texts[file_path] = raw_text
-      orig_stats[file_path] = (len(raw_text), raw_text.count("\n"))
+  # Skip cleanly when the target file already contains the expected post-patch marker:
+  if skip_marker and skip_marker in original_text:
+    print(
+      f"{c(C_SKIP_TAG, '[SKIP]')} {c(C_SKIP_FILE, target_path.name)} "
+      f"{c(C_TEXT, 'is already up to date.')}\n"
+    )
+    print(RULE_DASH)
+    print(
+      f"{c(C_SKIP_TAG, '[SKIP]')} {c(C_SKIPPED, 'Skipped')} {c(C_SKY, str(target_path))} "
+      f"{c(C_MUTED, f'({len(original_text)} -> {len(original_text)} chars).')}"
+    )
+    print(f"{RULE_EQ}\n\n")
+    return {
+      "status": "skipped",
+      "path": target_path,
+      "old_len": len(original_text),
+      "new_len": len(original_text),
+    }
 
-    # Count exact occurrences of old_str in the current in-memory text:
-    current = file_texts[file_path]
-    hits = current.count(old_str)
+  updated_text = original_text
 
-    # Abort immediately if old_str is missing (0) or ambiguous (> 1) before writing:
-    if hits != 1:
-      raise ValueError(
-        f"Pre-flight failed in {file_path.name}: "
-        f"expected 1 match, found {hits} for {old_str[:60]!r}"
-      )
+  # Pre-flight verify every anchor matches exactly once before writing anything:
+  for label, old_str, _ in patches:
+    match_count = updated_text.count(old_str)
 
-    # Apply single exact replacement in memory (original file on disk is still untouched):
-    file_texts[file_path] = current.replace(old_str, new_str, 1)
+    # Abort immediately if any anchor is missing (0) or ambiguous (> 1):
+    if match_count != 1:
+      print(f"{c(C_CORAL, '[PRE-FLIGHT FAIL]')} '{label}' matched {match_count} times (expected 1).")
+      sys.exit(1)
 
-  # Phase 2 - Bump the version header stamp on modified Overview starter files:
-  for file_path in list(file_texts.keys()):
+  # Apply all verified replacements sequentially in memory:
+  for label, old_str, new_str in patches:
+    updated_text = updated_text.replace(old_str, new_str, 1)
+    print(f"{c(C_OK, '[OK]')} {c(C_TEXT, label)}")
 
-    # Restrict version bumping to OVERVIEW_DIR and swap OLD_VERSION -> NEW_VERSION once:
-    if file_path.parent == OVERVIEW_DIR:
-      txt = file_texts[file_path]
-      if OLD_VERSION in txt:
-        txt = txt.replace(OLD_VERSION, NEW_VERSION, 1)
-      file_texts[file_path] = txt
+  # Enforce anti-compaction guard on Overview files so no prior content is ever lost:
+  if enforce_no_shrink and len(updated_text) < len(original_text):
+    print(f"{c(C_CORAL, '[ERROR]')} Anti-compaction guard tripped on {target_path.name}.")
+    sys.exit(1)
 
-  # Phase 3 - Enforce anti-compaction guard on Overview starter files:
-  for file_path, new_text in file_texts.items():
+  # Write atomically as UTF-8 to a temp file in the same directory and swap:
+  final_bytes = updated_text.replace("\n", newline_style).encode("utf-8")
+  fd, tmp_name = tempfile.mkstemp(dir=target_path.parent, suffix=".tmp")
+  try:
+    with os.fdopen(fd, "wb") as handle:
+      handle.write(final_bytes)
+    os.replace(tmp_name, target_path)
+  except Exception:
 
-    # Reject any Overview edit that reduces total character count or line count:
-    if file_path.parent == OVERVIEW_DIR:
-      orig_chars, orig_lines = orig_stats[file_path]
-      if len(new_text) < orig_chars or new_text.count("\n") < orig_lines:
-        raise ValueError(
-          f"Anti-compaction guard tripped on {file_path.name}"
-        )
+    # Remove orphaned temp file on write failure:
+    if os.path.exists(tmp_name):
+      os.unlink(tmp_name)
+    raise
 
-  # Phase 4 - Write all pre-flight-verified files to disk and record Git snapshot:
-  modified = []
-  for file_path, new_text in file_texts.items():
+  print(f"\n{RULE_DASH}")
+  print(
+    f"{c(C_DONE, '[DONE]')} {c(C_PATCHED, 'Patched')} {c(C_SKY, str(target_path))} "
+    f"{c(C_MUTED, f'({len(original_text)} -> {len(updated_text)} chars).')}"
+  )
+  print(f"{RULE_EQ}\n\n")
 
-    # Write UTF-8 text to disk and print immediate per-file confirmation:
-    file_path.write_text(new_text, encoding="utf-8", newline="\n")
-    modified.append(file_path)
-    print(f"PATCHED: {file_path.name}")
+  return {
+    "status": "patched",
+    "path": target_path,
+    "old_len": len(original_text),
+    "new_len": len(updated_text),
+  }
 
-  # Record all modified files in a single local Git commit if .git exists:
-  committed = git_snapshot(modified, COMMIT_MSG)
-  if committed:
-    print("ALL PATCHES APPLIED AND COMMITTED.")
-  else:
-    print("ALL PATCHES APPLIED.")
+# Print bottom full-path summary of all patched and skipped files in execution order:
+def print_summary(results: list[dict]) -> None:
+  patched = [r for r in results if r["status"] == "patched"]
+  skipped = [r for r in results if r["status"] == "skipped"]
 
-  # Print blank line + bottom recap so filenames stay visible in small terminals:
-  print("")
-  for file_path in modified:
+  for idx, item in enumerate(patched, start=1):
+    prefix_plain = f"{idx}. Patched: "
+    indent = " " * len(prefix_plain)
+    parent_dir = f"{item['path'].parent}\\"
+    delta = f"({item['old_len']} -> {item['new_len']} chars)"
+    print(f"{c(C_MUTED, f'{idx}.')} {c(C_PATCHED, 'Patched:')} {c(C_GOLD, item['path'].name)}")
+    print(f"{indent}{c(C_SKY, f'[{parent_dir}]')} {c(C_MUTED, delta)}\n")
 
-    # Reprint each modified filename below Git's CRLF warnings:
-    print(f"PATCHED: {file_path.name}")
+  if skipped:
+    print(c(C_SKIP_TAG, "Already Patched:"))
+    for item in skipped:
+      prefix_plain = "   Skipped: "
+      indent = " " * len(prefix_plain)
+      parent_dir = f"{item['path'].parent}\\"
+      delta = f"({item['old_len']} -> {item['new_len']} chars)"
+      print(f"   {c(C_SKIPPED, 'Skipped:')} {c(C_SKIP_FILE, item['path'].name)}")
+      print(f"{indent}{c(C_SKY, f'[{parent_dir}]')} {c(C_MUTED, delta)}\n")
 
 
-# Script Execution:
+# Entrypoint:
 #-----------------------------------------------------------
 
-# Run the atomic patch pipeline only when executed directly from the terminal:
+# Run the atomic patch pipeline, optional Git snapshot, and bottom summary:
 if __name__ == "__main__":
 
-  # Execute pre-flight checks, file writes, Git commit, and terminal recap:
-  apply_patches()
+  # Exit cleanly if the template is run with an empty TARGETS list:
+  if not TARGETS:
+    print(f"{c(C_SKIPPED, '[INFO]')} {c(C_TEXT, 'No targets defined. Populate TARGETS before running.')}")
+    sys.exit(0)
+
+  run_results: list[dict] = []
+  for idx, (target_path, patches, enforce_no_shrink, skip_marker) in enumerate(TARGETS):
+    run_results.append(
+      apply_patches(
+        target_path,
+        patches,
+        enforce_no_shrink=enforce_no_shrink,
+        skip_marker=skip_marker,
+        is_first=(idx == 0),
+      )
+    )
+
+  # Commit modified files before printing the summary so recap stays at the bottom:
+  modified_paths = [r["path"] for r in run_results if r["status"] == "patched"]
+  git_snapshot(modified_paths, COMMIT_MSG)
+  print_summary(run_results)
