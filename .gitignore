@@ -1,8 +1,31 @@
-# Build artifacts & store-only assets:
+#===========================================================
+#               Gemini Purge-DOM .gitignore                #
+#===========================================================
+
+# Local-Only Project Files:
+#-----------------------------------------------------------
+
+# Local AI handoff notes & icon build helper:
+Overview/
+/Scripts/build_extension_icons.py
+/Scripts/patch-scripts-Gemini.py
+
+
+# Build Artifacts & Store-Only Assets:
+#-----------------------------------------------------------
+
+# Packaged archives & standalone store icons:
 *.zip
 store_icon_300.png
 
-# Editor & OS files:
+
+# Editor, Python & OS Files:
+#-----------------------------------------------------------
+
+# IDE, Python bytecode, logs & OS metadata:
 .vscode/
+*.code-workspace
+*.log
+__pycache__/
 .DS_Store
 Thumbs.db
