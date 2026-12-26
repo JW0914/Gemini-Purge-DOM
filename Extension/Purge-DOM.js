@@ -1,10 +1,10 @@
 //=============================================================================
-//   Gemini Purge-DOM | Purge-DOM.js (v2.3.2)
+//   Gemini Purge-DOM | Purge-DOM.js (v2.3.4)
 //   Scope    - Standalone MV3 Edge content script for https://gemini.google.com/*
 //   Usage    - Loaded via Extension\manifest.json in world: "MAIN" (document_idle)
 //   Requires - Microsoft Edge MV3 (pair with Launch-GeminiEdge.ps1 for GC: ON)
 //   Notes    - CSS containment, 10k-node auto-purge, window.gc() Major GC,
-//              one-click chat export, and a TrustedTypes-safe corner HUD
+//              one-click/hotkey chat export, and a TrustedTypes-safe corner HUD
 //=============================================================================
 
 (() => {
@@ -20,6 +20,7 @@
     checkIntervalMs: 3000,              // How often (ms) to check DOM node count & refresh HUD
     runImmediately: true,               // Also run one purge pass immediately on page load
     showHud: true,                      // Show subtle bottom-right HUD badge
+    enableHotkeys: true,                // Enable Alt+Shift+E (Export) and Alt+Shift+P (Purge)
     exportMaxScrolls: 120,              // Max scroll-up steps during one-click chat export
     exportDelayMs: 1000,                // Delay (ms) between scroll steps so Gemini loads turns
     exportMaxStale: 8,                  // Consecutive unchanged scroll steps before stopping
@@ -137,7 +138,7 @@
   // Format threshold compactly (e.g., 10000 -> 10k)
   const formatLimit = (n) => (n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : n.toLocaleString());
 
-  // 2. Build or refresh the subtle corner HUD (zero innerHTML for TrustedTypes safety)
+  // 2. Build or refresh the subtle corner HUD (no innerHTML for TrustedTypes safety)
   const ensureHud = () => {
     if (!CONFIG.showHud || !document.body) return null;
     if (hudRefs && document.body.contains(hudRefs.root)) return hudRefs;
@@ -162,7 +163,7 @@
     purgeBtn.type = 'button';
     purgeBtn.className = 'gdp-btn';
     purgeBtn.textContent = 'Purge';
-    purgeBtn.title = 'Purge older turns now';
+    purgeBtn.title = 'Purge older turns now (Alt+Shift+P)';
     purgeBtn.addEventListener('click', () => {
       runPurge('manual');
       purgeBtn.textContent = 'Done';
@@ -188,7 +189,7 @@
     exportBtn.type = 'button';
     exportBtn.className = 'gdp-btn';
     exportBtn.textContent = 'Export';
-    exportBtn.title = 'Scroll-load and export chat turns to a local .txt file';
+    exportBtn.title = 'Scroll-load and export chat turns to a local .txt file (Alt+Shift+E)';
     exportBtn.addEventListener('click', () => {
       runExport();
     });
@@ -219,7 +220,7 @@
     } else {
       refs.gcBadge.textContent = 'GC: OFF';
       refs.gcBadge.className = 'gdp-gc gdp-gc-off';
-      refs.gcBadge.title = 'window.gc() is inactive. Launch Edge via Launch-GeminiEdge.ps1 (EdgeGemini) with --expose-gc enabled.';
+      refs.gcBadge.title = 'window.gc() is inactive. Launch Edge via Launch-GeminiEdge.ps1 (GeminiEdge / GE) with --expose-gc enabled.';
     }
 
     if (!active) {
@@ -339,8 +340,52 @@
     updateHud();
   };
 
+  // 3a. Remove the newest N turns from the local DOM (e.g., before exporting after compaction)
+  const purgeLastTurn = (count = 1) => {
+    const n = Math.max(1, Number.parseInt(count, 10) || 1);
+    const nodesBefore = document.getElementsByTagName('*').length;
+    const replies = Array.from(document.querySelectorAll('model-response'));
+
+    if (replies.length === 0) {
+      console.log('[PURGE-DOM:last] No model-response turns found in DOM.');
+      updateHud();
+      return 0;
+    }
+
+    const targets = replies.slice(-n);
+    let removed = 0;
+
+    for (const reply of targets) {
+      const container = reply.closest('.conversation-container');
+      if (container && container.querySelectorAll('model-response').length === 1) {
+        container.replaceChildren();
+        container.remove();
+      } else {
+        const prev = reply.previousElementSibling;
+        if (prev && prev.tagName.toLowerCase() === 'user-query') {
+          prev.replaceChildren();
+          prev.remove();
+        }
+        reply.replaceChildren();
+        reply.remove();
+      }
+      removed++;
+    }
+
+    const gcRan = isGcAvailable();
+    if (gcRan) window.gc();
+
+    const nodesAfter = document.getElementsByTagName('*').length;
+    console.log(
+      `[PURGE-DOM:last] Removed last ${removed} turn(s) | ` +
+      `DOM nodes: ${nodesBefore} ⟶ ${nodesAfter} | GC: ${gcRan ? 'triggered' : 'INACTIVE'}`
+    );
+    updateHud();
+    return removed;
+  };
+
   // 3b. One-click chat recovery & local .txt export (pauses auto-purge while scrolling)
-  const runExport = async (explicitCutoff) => {
+  const runExport = async (explicitCutoff, options = {}) => {
     if (isExporting) return;
 
     // Prompt for optional Overview cutoff phrase (Cancel aborts; blank exports all loaded turns)
@@ -349,7 +394,7 @@
       target = explicitCutoff.trim();
     } else {
       const raw = window.prompt(
-        'Enter cutoff string from your Overview file (leave blank to export all loaded turns, or Cancel to abort):'
+        'Enter cutoff phrase from your Overview file (leave blank to export all loaded turns, or Cancel to abort):'
       );
       if (raw === null) return;
       target = raw.trim();
@@ -377,14 +422,60 @@
       return document.scrollingElement;
     };
 
+    // Collect DOM nodes belonging to the newest N turns (reply + paired prompt):
+    const collectNewestTurnNodes = (turns, turnCount) => {
+      const ignored = new Set();
+      if (turnCount <= 0 || turns.length === 0) return ignored;
+      let remaining = turnCount;
+      for (let idx = turns.length - 1; idx >= 0 && remaining > 0; idx--) {
+        const node = turns[idx];
+        ignored.add(node);
+        if (node.tagName.toLowerCase() === 'model-response') {
+          const prev = turns[idx - 1];
+          if (prev && prev.tagName.toLowerCase() === 'user-query') {
+            ignored.add(prev);
+            idx--;
+          }
+          remaining--;
+        } else if (idx === turns.length - 1) {
+          remaining--;
+        }
+      }
+      return ignored;
+    };
+
     try {
       const scroller = findChatScroller();
+      const initialTurns = getTurns();
+      const requestedSkip = Number.isInteger(options?.skipLastTurns) && options.skipLastTurns > 0
+        ? options.skipLastTurns
+        : 0;
+      let ignoredTurns = collectNewestTurnNodes(initialTurns, requestedSkip);
+
+      // If the cutoff only matches the newest turn at the bottom, offer to skip it and keep scrolling:
+      if (target && requestedSkip === 0 && initialTurns.length > 0) {
+        const newestNodes = collectNewestTurnNodes(initialTurns, 1);
+        const matchesEarlier = initialTurns.some((t) => !newestNodes.has(t) && getText(t).includes(target));
+        const matchesNewest = initialTurns.some((t) => newestNodes.has(t) && getText(t).includes(target));
+        if (!matchesEarlier && matchesNewest) {
+          const shouldSkip = window.confirm(
+            'Cutoff phrase matched the newest turn at the bottom of the chat.\n\n' +
+            'Click OK to ignore the newest turn and keep scrolling up for an earlier match.\n' +
+            'Click Cancel to stop here and export from the newest turn.'
+          );
+          if (shouldSkip) {
+            ignoredTurns = newestNodes;
+            console.log('[PURGE-DOM:export] Ignoring newest turn while searching for an earlier cutoff match.');
+          }
+        }
+      }
+
       let lastCount = -1;
       let stale = 0;
 
       for (let i = 0; i < CONFIG.exportMaxScrolls; i++) {
         const turns = getTurns();
-        if (target && turns.some((t) => getText(t).includes(target))) {
+        if (target && turns.some((t) => !ignoredTurns.has(t) && getText(t).includes(target))) {
           console.log(`[PURGE-DOM:export] Found "${target}" after ${i} scroll(s) (${turns.length} turns loaded).`);
           break;
         }
@@ -409,7 +500,9 @@
       }
 
       const allTurns = getTurns();
-      const startIdx = target ? allTurns.findIndex((t) => getText(t).includes(target)) : 0;
+      const startIdx = target
+        ? allTurns.findIndex((t) => !ignoredTurns.has(t) && getText(t).includes(target))
+        : 0;
       const slice = startIdx >= 0 ? allTurns.slice(startIdx) : allTurns;
 
       const output = slice
@@ -424,7 +517,7 @@
       const a = document.createElement('a');
       a.href = url;
       const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      a.download = `Gemini_Export_${stamp}.txt`;
+      a.download = `Gemini_Chat_Export_${stamp}.txt`;
       a.click();
       console.log(
         target && startIdx >= 0
@@ -474,12 +567,27 @@
     updateHud();
   };
 
+  // 4b. Keyboard shortcuts (Alt+Shift+E = Export, Alt+Shift+P = Purge)
+  const onKeyDown = (e) => {
+    if (!CONFIG.enableHotkeys || e.repeat || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
+    if (e.code === 'KeyE') {
+      e.preventDefault();
+      runExport();
+    } else if (e.code === 'KeyP') {
+      e.preventDefault();
+      runPurge('manual');
+    }
+  };
+
   // 5. Initialize on page load and warn clearly if --expose-gc is missing
   if (!isGcAvailable()) {
     console.warn(
       '[PURGE-DOM] window.gc() is NOT available in this Edge window. ' +
       'DOM pruning and CSS containment are active, but V8 garbage collection is inactive. ' +
-      'Launch Microsoft Edge via Launch-GeminiEdge.ps1 (EdgeGemini) so --expose-gc takes effect.'
+      'Launch Microsoft Edge via Launch-GeminiEdge.ps1 (GeminiEdge / GE) so --expose-gc takes effect.'
     );
   }
 
@@ -495,9 +603,14 @@
     updateHud();
   }
 
+  if (CONFIG.enableHotkeys) {
+    window.addEventListener('keydown', onKeyDown);
+  }
+
   window.__geminiDomPurge = {
     runNow: () => runPurge('manual'),
-    exportChat: (cutoff) => runExport(cutoff),
+    purgeLastTurn: (count = 1) => purgeLastTurn(count),
+    exportChat: (cutoff, options) => runExport(cutoff, options),
     start: () => startWatcher(false),
     stop: (silent = false) => stopWatcher(silent),
     toggleHud: () => {
@@ -508,6 +621,7 @@
     },
     destroy: () => {
       stopWatcher(true);
+      window.removeEventListener('keydown', onKeyDown);
       const el = document.getElementById(CONFIG.hudId);
       if (el) el.remove();
     },

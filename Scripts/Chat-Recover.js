@@ -1,9 +1,9 @@
 //=============================================================================
-//   Gemini Purge-DOM | Chat-Recover.js (v1.1.0)
+//   Gemini Purge-DOM | Chat-Recover.js (v1.2.0)
 //   Scope    - Scroll-loads and exports Google Gemini chat turns to a .txt file
 //   Usage    - Run via Edge DevTools Snippet (Sources -> Snippets) or Console
 //   Requires - Active https://gemini.google.com/ chat tab (no dependencies)
-//   Notes    - Prompts for an optional Overview cutoff string, pauses Purge-DOM
+//   Notes    - Prompts for an optional Overview cutoff phrase, pauses Purge-DOM
 //              while scroll-loading, downloads a UTF-8 .txt export, and triggers
 //              window.__geminiDomPurge.runNow() afterward to reclaim DOM memory
 //=============================================================================
@@ -13,7 +13,7 @@
 
   // Prompt for an optional cutoff phrase (Cancel aborts; blank exports all loaded turns):
   const rawTarget = prompt(
-    'Enter cutoff string from your Overview file (leave blank to export all loaded turns, or Cancel to abort):'
+    'Enter cutoff phrase from your Overview file (leave blank to export all loaded turns, or Cancel to abort):'
   );
   if (rawTarget === null) return;
   const TARGET = rawTarget.trim();
@@ -55,13 +55,55 @@
     const scroller = findChatScroller();
     console.log('[Chat-Recover] Chat scroller:', scroller.tagName, scroller.className || '(no class)');
 
-    // Scroll upward in steps until the cutoff string appears or history stops loading:
+    // Collect DOM nodes belonging to the newest N turns (reply + paired prompt):
+    const collectNewestTurnNodes = (turns, turnCount) => {
+      const ignored = new Set();
+      if (turnCount <= 0 || turns.length === 0) return ignored;
+      let remaining = turnCount;
+      for (let idx = turns.length - 1; idx >= 0 && remaining > 0; idx--) {
+        const node = turns[idx];
+        ignored.add(node);
+        if (node.tagName.toLowerCase() === 'model-response') {
+          const prev = turns[idx - 1];
+          if (prev && prev.tagName.toLowerCase() === 'user-query') {
+            ignored.add(prev);
+            idx--;
+          }
+          remaining--;
+        } else if (idx === turns.length - 1) {
+          remaining--;
+        }
+      }
+      return ignored;
+    };
+
+    // If the cutoff only matches the newest turn at the bottom, offer to skip it and keep scrolling:
+    let ignoredTurns = new Set();
+    const initialTurns = getTurns();
+    if (TARGET && initialTurns.length > 0) {
+      const newestNodes = collectNewestTurnNodes(initialTurns, 1);
+      const matchesEarlier = initialTurns.some((t) => !newestNodes.has(t) && getText(t).includes(TARGET));
+      const matchesNewest = initialTurns.some((t) => newestNodes.has(t) && getText(t).includes(TARGET));
+      if (!matchesEarlier && matchesNewest) {
+        const shouldSkip = confirm(
+          'Cutoff phrase matched the newest turn at the bottom of the chat.\n\n' +
+          'Click OK to ignore the newest turn and keep scrolling up for an earlier match.\n' +
+          'Click Cancel to stop here and export from the newest turn.'
+        );
+        if (shouldSkip) {
+          ignoredTurns = newestNodes;
+          console.log('[Chat-Recover] Ignoring newest turn while searching for an earlier cutoff match.');
+        }
+      }
+    }
+
+    // Scroll upward in steps until the cutoff phrase appears or history stops loading:
     let lastCount = -1;
     let stale = 0;
 
     for (let i = 0; i < MAX_SCROLLS; i++) {
       const turns = getTurns();
-      if (TARGET && turns.some((t) => getText(t).includes(TARGET))) {
+      if (TARGET && turns.some((t) => !ignoredTurns.has(t) && getText(t).includes(TARGET))) {
         console.log(`[Chat-Recover] Found "${TARGET}" after ${i} scroll(s) (${turns.length} turns loaded).`);
         break;
       }
@@ -90,7 +132,9 @@
 
     // Slice from the matching cutoff turn to the end of the loaded conversation:
     const allTurns = getTurns();
-    const startIdx = TARGET ? allTurns.findIndex((t) => getText(t).includes(TARGET)) : 0;
+    const startIdx = TARGET
+      ? allTurns.findIndex((t) => !ignoredTurns.has(t) && getText(t).includes(TARGET))
+      : 0;
     const slice = startIdx >= 0 ? allTurns.slice(startIdx) : allTurns;
 
     // Format each turn with a clear role header for easy AI ingestion:
@@ -107,7 +151,7 @@
     const a = document.createElement('a');
     a.href = url;
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    a.download = `Gemini_Export_${stamp}.txt`;
+    a.download = `Gemini_Chat_Export_${stamp}.txt`;
     a.click();
 
     console.log(
