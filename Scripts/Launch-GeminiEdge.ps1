@@ -15,14 +15,15 @@
 # Usage:
 #-----------------------------------------------------------
 
-  # Register the EdgeGemini terminal command once (works from any folder):
-    # Adds/Removes EdgeGemini to/from Profile.ps1:
+  # Register the GeminiEdge and GE terminal commands once (works from any folder):
+    # Adds/Removes GeminiEdge and GE to/from Profile.ps1:
       ##  .\Launch-GeminiEdge.ps1 -Install
       ##  .\Launch-GeminiEdge.ps1 -Uninstall
 
   # Default isolated profile (safe while your main Edge browser is open):
     # Run and sign in to Google once for new profile: %LocalAppData%\EdgeGeminiProfile
-      ##  EdgeGemini
+      ##  GeminiEdge
+      ##  GE
       ##  .\Launch-GeminiEdge.ps1
 
 
@@ -59,11 +60,12 @@
 # Script Parameters:
 #-----------------------------------------------------------
 
-# Accept optional switches for alias setup, profile isolation, and V8 heap limit in MB:
+# Accept optional switches for alias setup, profile isolation, running gate, and V8 heap limit in MB:
   param(
     [switch]$Install,
     [switch]$Uninstall,
     [switch]$UseDefaultProfile = $false,
+    [switch]$SkipIfRunning,
     [int]$MaxOldSpaceMB = 8192
   )
 
@@ -71,14 +73,17 @@
 # Terminal Alias Registration:
 #-----------------------------------------------------------
 
-# Register or remove the EdgeGemini terminal alias with explicit confirmation:
+# Register or remove the GeminiEdge and GE terminal aliases with explicit confirmation:
   if ($Install -or $Uninstall) {
 
-    # Target CurrentUserAllHosts so EdgeGemini works in Windows Terminal and VS Code:
+    # Target CurrentUserAllHosts so GeminiEdge and GE work in Windows Terminal and VS Code:
       $ProfilePath = $PROFILE.CurrentUserAllHosts
       $Marker = "# Launch-GeminiEdge"
       $EscapedPath = $PSCommandPath -replace "'", "''"
-      $AliasLine = "Set-Alias -Name EdgeGemini -Value '$EscapedPath' $Marker"
+      $AliasLines = @(
+        "Set-Alias -Name GeminiEdge -Value '$EscapedPath' $Marker",
+        "Set-Alias -Name GE -Value '$EscapedPath' $Marker"
+      )
 
     # Check whether profile.ps1 is currently Authenticode-signed:
       $IsSigned = $false
@@ -91,16 +96,18 @@
           }
       }
 
-    # Disclose the exact profile file and line change before writing:
+    # Disclose the exact profile file and line changes before writing:
       Write-Host ""
       if ($Uninstall) {
-        Write-Host "ACTION: Remove EdgeGemini alias line from PowerShell profile" -ForegroundColor Cyan
+        Write-Host "ACTION: Remove GeminiEdge and GE alias lines from PowerShell profile" -ForegroundColor Cyan
         Write-Host "  Profile File : $ProfilePath" -ForegroundColor White
         Write-Host "  Match Marker : $Marker" -ForegroundColor Gray
       } else {
-        Write-Host "ACTION: Register EdgeGemini alias in PowerShell profile" -ForegroundColor Cyan
+        Write-Host "ACTION: Register GeminiEdge and GE aliases in PowerShell profile" -ForegroundColor Cyan
         Write-Host "  Profile File : $ProfilePath" -ForegroundColor White
-        Write-Host "  Line Added   : $AliasLine" -ForegroundColor Gray
+        foreach ($Line in $AliasLines) {
+          Write-Host "  Line Added   : $Line" -ForegroundColor Gray
+        }
       }
 
     # Warn if profile.ps1 carries an Authenticode signature:
@@ -115,10 +122,10 @@
         return
       }
 
-    # Remove the alias entry and exit without launching Edge:
+    # Remove the alias entries and exit without launching Edge:
       if ($Uninstall) {
 
-        # Strip the tagged alias line from Profile.ps1 if it exists:
+        # Strip all tagged alias lines from Profile.ps1 if it exists:
           if (Test-Path -LiteralPath $ProfilePath) {
             $Filtered = @(Get-Content -LiteralPath $ProfilePath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch [regex]::Escape($Marker) })
             if ($Filtered.Count -gt 0) {
@@ -128,9 +135,9 @@
             }
           }
 
-        # Remove the alias from the active session (works in both PS 5.1 and 7+):
-          Remove-Item -Path Alias:EdgeGemini -ErrorAction SilentlyContinue
-          Write-Host "Removed EdgeGemini alias from $ProfilePath." -ForegroundColor Green
+        # Remove the aliases from the active session (works in both PS 5.1 and 7+):
+          Remove-Item -Path Alias:GeminiEdge, Alias:GE, Alias:EdgeGemini -ErrorAction SilentlyContinue
+          Write-Host "Removed GeminiEdge and GE aliases from $ProfilePath." -ForegroundColor Green
           return
       }
 
@@ -139,13 +146,14 @@
         New-Item -ItemType File -Path $ProfilePath -Force | Out-Null
       }
 
-    # Replace any prior Launch-GeminiEdge line so re-running -Install updates cleanly:
+    # Replace any prior Launch-GeminiEdge lines so re-running -Install updates cleanly:
       $Existing = @(Get-Content -LiteralPath $ProfilePath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch [regex]::Escape($Marker) })
-      Set-Content -LiteralPath $ProfilePath -Value ($Existing + $AliasLine) -Encoding UTF8
+      Set-Content -LiteralPath $ProfilePath -Value ($Existing + $AliasLines) -Encoding UTF8
 
-    # Activate EdgeGemini immediately in the current terminal session:
-      Set-Alias -Name EdgeGemini -Value $PSCommandPath -Scope Global
-      Write-Host "Registered EdgeGemini -> $PSCommandPath" -ForegroundColor Green
+    # Activate GeminiEdge and GE immediately in the current terminal session:
+      Set-Alias -Name GeminiEdge -Value $PSCommandPath -Scope Global
+      Set-Alias -Name GE -Value $PSCommandPath -Scope Global
+      Write-Host "Registered GeminiEdge and GE -> $PSCommandPath" -ForegroundColor Green
       Write-Host "Saved to $ProfilePath (ready now and in future sessions)." -ForegroundColor Cyan
       return
   }
@@ -252,6 +260,11 @@
     $ProfileProcs = @($AllEdge | Where-Object { $_.CommandLine -match $EscapedProfileDir })
   }
   if ($ProfileProcs.Count -gt 0) {
+
+    # Exit cleanly when -SkipIfRunning is passed (e.g., delayed logon Scheduled Task):
+      if ($SkipIfRunning) {
+        exit 0
+      }
 
     # Warn if the active profile instance was started without --expose-gc (e.g., taskbar pin):
       $HasGcFlag = @($ProfileProcs | Where-Object { $_.CommandLine -match "--expose-gc" }).Count -gt 0
