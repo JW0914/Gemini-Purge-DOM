@@ -8,6 +8,7 @@
 # Local AI handoff notes & icon build helper:
 Overview/
 /Scripts/build_extension_icons.py
+/Scripts/Build-ExtensionZip.ps1
 /Scripts/patch-scripts-Gemini.py
 
 
